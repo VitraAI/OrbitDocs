@@ -1,5 +1,14 @@
 # @vitra-ai/orbitdocs-platform
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [af6e32a]
+  - @vitra-ai/orbitdocs-openapi@0.2.0
+  - @vitra-ai/orbitdocs-ai@0.2.0
+  - @vitra-ai/orbitdocs-auth@0.2.0
+
 ## 0.1.0
 
 ### Initial release
