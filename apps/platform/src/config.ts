@@ -16,6 +16,8 @@ export interface PlatformConfig {
   publicUrl: string;
   port: number;
   dataDir: string;
+  /** Repository code can run locally only when the operator trusts all build inputs. */
+  trustedGitBuilds: boolean;
   admin?: { email: string; password: string };
   sso: PublicProvider[];
   scimToken?: string;
@@ -36,6 +38,7 @@ export function loadConfig(env = process.env): PlatformConfig {
     publicUrl: env.PLATFORM_URL ?? `${local ? 'http' : 'https'}://${domain}`,
     port,
     dataDir: resolve(env.DATA_DIR ?? './data'),
+    trustedGitBuilds: env.ENABLE_TRUSTED_GIT_BUILDS === 'true',
     admin: env.ADMIN_EMAIL && env.ADMIN_PASSWORD ? { email: env.ADMIN_EMAIL.toLowerCase(), password: env.ADMIN_PASSWORD } : undefined,
     // The same sign-in presets as private docs, e.g. [{"type":"okta","domain":"acme.okta.com","clientId":"…","clientSecretEnv":"OKTA_SECRET"}]
     sso: env.PLATFORM_SSO ? (JSON.parse(env.PLATFORM_SSO) as Parameters<typeof resolveProvider>[0][]).map(resolveProvider) : [],

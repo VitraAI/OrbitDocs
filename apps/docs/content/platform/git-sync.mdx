@@ -139,6 +139,10 @@ Previews never add registry revisions; their lint counts are also shown on the d
 
 ## How a build runs
 
+In-platform Git builds are disabled by default. Build your docs on a separate CI runner and upload them with [`orbitdocs publish`](./publishing) to keep the build environment separate from the platform. Existing published sites stay available.
+
+An operator can set `ENABLE_TRUSTED_GIT_BUILDS=true` on every platform replica when all repositories and contributors that can trigger a build are trusted. Local install and build commands run with the platform container's filesystem and network access. The environment allowlist limits the variables passed to the commands.
+
 1. Clone the repository into `DATA_DIR/builds/<build id>` and check out the exact commit. The token is given to Git for the clone and fetch only, as an HTTP header in Git's environment. It is never in the clone URL, the log or `.git/config`, so install and build commands can't read it.
 2. Install (automatically, or with your install command), then run the build command in the root directory, with the [build environment](#build-environment).
 3. Publish the output directory and the specs in `<root directory>/openapi/`, exactly like `orbitdocs publish`. The base path comes from the build's `.orbitdocs/build.json`. The log ends with each spec's lint counts.
@@ -146,11 +150,11 @@ Previews never add registry revisions; their lint counts are also shown on the d
 
 Each step is killed after `BUILD_TIMEOUT_MS` (default 15 minutes). The log streams into **Builds**; select a build to read it, with each spec's lint counts above the log. The token and the values of build environment variables (6 characters or longer) are masked as `***` in the log.
 
-The platform image includes Node 22, `git`, npm, pnpm and Yarn (through Corepack). Builds run inside the platform container.
+The platform image includes Node 22, `git`, npm, pnpm and Yarn (through Corepack) for trusted local builds.
 
 ## Build environment
 
-Install and build commands don't get the platform's environment, so `PLATFORM_SECRET`, `DATABASE_URL`, `ADMIN_PASSWORD`, SSO client secrets and the secrets of hosted sites never reach them. They get only:
+The platform passes only these environment variables to local install and build commands:
 
 | Variables | From |
 | --- | --- |

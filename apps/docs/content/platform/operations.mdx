@@ -64,7 +64,7 @@ Running builds survive a restart: their jobs miss heartbeats and run again on th
 
 The platform is one Node process that serves the dashboard, hosts sites and runs builds. To add capacity:
 
-- **More builds at once on one instance:** raise `BUILD_CONCURRENCY` (default `1`). Each build runs your install command and `next build` inside the platform container, so give the container CPU and memory to match.
+- **More trusted local builds at once on one instance:** raise `BUILD_CONCURRENCY` (default `1`) if `ENABLE_TRUSTED_GIT_BUILDS=true` on that instance. Each build runs inside the platform container, so give it CPU and memory to match. Use separate CI runners for other builds.
 - **More instances:** run several platform containers against the **same Postgres** and the **same `DATA_DIR`** (a shared volume such as NFS or EFS), behind Caddy or another load balancer.
 
 How several instances cooperate:

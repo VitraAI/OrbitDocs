@@ -109,6 +109,7 @@ Read by the self-hosted platform (`apps/platform`). With Docker Compose, put the
 | `SCIM_TOKEN` | No | none (SCIM off) | Turns on SCIM 2.0 at `/scim/v2`; clients send `Authorization: Bearer <token>`. | `src/config.ts`, `src/scim/scim.controller.ts` |
 | `SITE_OUTBOUND_ALLOW` | No | none | Private hosts and addresses hosted sites may still reach, such as an internal Keycloak: hostnames, `*.suffix`, IPs or CIDRs, comma-separated. Everything private is refused otherwise. See [Outbound requests](/platform/publishing#outbound-requests). | `src/config.ts`, `src/hosting/outbound.ts` |
 | `BUILD_CONCURRENCY` | No | `1` | Git sync builds this instance runs at once. | `src/git/git.service.ts` |
+| `ENABLE_TRUSTED_GIT_BUILDS` | No | `false` | Allow trusted repository build commands to run inside the platform container. | `src/config.ts` |
 | `BUILD_TIMEOUT_MS` | No | `900000` (15 minutes) | Time limit for each build step (clone, install, build). A job expires after this plus 5 minutes. | `src/git/git.service.ts` |
 | `NODE_ENV` | No | `production` in the image | Set by the Dockerfile. | Node and Nest |
 

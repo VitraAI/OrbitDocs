@@ -107,6 +107,7 @@ The values you will most often set:
 | `SCIM_TOKEN` | none | Turns on SCIM at `/scim/v2`. |
 | `SITE_OUTBOUND_ALLOW` | none | Internal hosts hosted sites may reach, such as a Keycloak on your network. See [Outbound requests](/platform/publishing#outbound-requests). |
 | `BUILD_CONCURRENCY` | `1` | Git sync builds each platform instance runs at once. |
+| `ENABLE_TRUSTED_GIT_BUILDS` | `false` | Allow trusted repository build commands to run inside the platform container. |
 | `BUILD_TIMEOUT_MS` | `900000` | Time limit for each build step (clone, install, build), in milliseconds. |
 
 Every variable, with where it is read, is on [Environment variables](/docs-reference/environment-variables#platform).

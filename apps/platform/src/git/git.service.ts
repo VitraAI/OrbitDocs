@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap, type OnApplicationShutdown, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap, type OnApplicationShutdown, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { PgBoss } from 'pg-boss';
 
@@ -19,6 +19,7 @@ type Project = typeof projects.$inferSelect;
 /** The build queue and the queue its jobs move to when every retry is used up. */
 export const BUILD_QUEUE = 'orbitdocs-builds';
 export const BUILD_DEAD_QUEUE = 'orbitdocs-builds-dead';
+const BUILDS_DISABLED = 'In-platform Git builds are disabled. Build in your CI runner and publish with orbitdocs publish.';
 
 interface BuildJob {
   buildId: string;
@@ -216,6 +217,7 @@ export class GitService implements OnApplicationBootstrap, OnApplicationShutdown
   }
 
   async enqueue(project: Project, b: { kind: 'production' | 'preview'; label?: string; request?: number; branch: string; commit: string; message?: string; trigger: string }) {
+    if (!this.config.trustedGitBuilds) throw new ServiceUnavailableException(BUILDS_DISABLED);
     if (!/^[0-9a-f]{7,64}$/i.test(b.commit ?? '')) throw new BadRequestException('The webhook has no commit');
     // A newer commit replaces a build still waiting for the same target.
     await this.cancelQueued(project.id, b.label ?? null);
@@ -243,6 +245,15 @@ export class GitService implements OnApplicationBootstrap, OnApplicationShutdown
     const [build] = await this.db.select().from(builds).where(eq(builds.id, id));
     // 'running' here means an earlier attempt's worker died: pg-boss only hands a job to one worker.
     if (!build || (build.status !== 'queued' && !(build.status === 'running' && attempt > 0))) return;
+    // Jobs queued under an older configuration must respect the current operator policy
+    // before looking up project secrets or starting any repository commands.
+    if (!this.config.trustedGitBuilds) {
+      await this.db
+        .update(builds)
+        .set({ status: 'failed', finishedAt: new Date(), log: `${BUILDS_DISABLED}\n` })
+        .where(eq(builds.id, build.id));
+      return;
+    }
     const [project] = await this.db.select().from(projects).where(eq(projects.id, build.projectId));
     if (!project?.git) return;
     const git = project.git;
