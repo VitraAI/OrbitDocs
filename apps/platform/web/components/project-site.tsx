@@ -536,7 +536,9 @@ export function Builds({ project }: { project: Project }) {
   return (
     <>
       <p className="mb-4 text-sm text-[var(--muted)]">
-        {project.git ? (
+        {!project.trustedGitBuilds ? (
+          <>In-platform Git builds are disabled. Publish a prebuilt site from CI with <code>orbitdocs publish</code>.</>
+        ) : project.git ? (
           <>
             From <span className="font-medium text-[var(--foreground)]">{project.git.repo}</span>: pushes to <span className="font-medium text-[var(--foreground)]">{project.git.branch}</span> go to production; every pull or merge request gets a preview.
           </>

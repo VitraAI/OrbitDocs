@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import { loadConfig } from '../config';
@@ -30,6 +30,70 @@ describe('trusted Git build policy', () => {
       }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Push Hook', { ref: 'refs/heads/main', after: 'a'.repeat(40) }],
+    [
+      'Merge Request Hook',
+      {
+        object_attributes: {
+          action: 'open',
+          iid: 3,
+          source_branch: 'feature',
+          last_commit: { id: 'a'.repeat(40) },
+        },
+      },
+    ],
+  ])('acknowledges a disabled %s without adding work', async (type, payload) => {
+    const insert = vi.fn();
+    const project = {
+      id: 'project-1',
+      git: { provider: 'gitlab', webhookSecret: 'secret', branch: 'main' },
+    };
+    const select = vi.fn().mockReturnValue({ from: () => ({ where: async () => [project] }) });
+    const git = new GitService({ insert, select } as unknown as Db, config(), {} as PublishService);
+    const headers = { 'x-gitlab-token': 'secret', 'x-gitlab-event': type };
+    const raw = Buffer.from(JSON.stringify(payload));
+
+    await expect(git.webhook(project.id, headers, raw)).resolves.toMatchObject({
+      ok: true,
+      ignored: expect.stringContaining('Build in your CI runner'),
+    });
+    await expect(
+      git.webhook(project.id, { ...headers, 'x-gitlab-token': 'sécret' }, raw),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('still cleans up an existing preview when its merge request closes', async () => {
+    const whereResult = (result: object[]) => ({ from: () => ({ where: async () => result }) });
+    const project = {
+      id: 'project-1',
+      git: { provider: 'gitlab', webhookSecret: 'secret', branch: 'main' },
+    };
+    const select = vi
+      .fn()
+      .mockReturnValueOnce(whereResult([project]))
+      .mockReturnValueOnce(whereResult([]))
+      .mockReturnValueOnce(whereResult([{ id: 'preview-1' }]));
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const git = new GitService({ select } as unknown as Db, config(), {
+      remove,
+    } as unknown as PublishService);
+
+    await expect(
+      git.webhook(
+        project.id,
+        { 'x-gitlab-token': 'secret', 'x-gitlab-event': 'Merge Request Hook' },
+        Buffer.from(
+          JSON.stringify({
+            object_attributes: { action: 'close', iid: 3 },
+          }),
+        ),
+      ),
+    ).resolves.toEqual({ ok: true, removed: 1 });
+    expect(remove).toHaveBeenCalledWith('preview-1');
   });
 
   it.each([

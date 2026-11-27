@@ -31,7 +31,11 @@ export type GitEvent =
   | { type: 'request'; action: 'open' | 'update' | 'close' | 'merge'; number: number; branch: string; commit: string; title?: string; url?: string; message?: string }
   | { type: 'ignore'; reason: string };
 
-const safeEqual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const safeEqual = (a: string, b: string) => {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+};
 
 /** Checks the webhook's signature and reads the event. */
 export function parseWebhook(git: GitSettings, headers: Record<string, string | string[] | undefined>, raw: Buffer): GitEvent {
@@ -197,6 +201,7 @@ export class GitService implements OnApplicationBootstrap, OnApplicationShutdown
 
     if (event.type === 'push') {
       if (event.branch !== project.git.branch) return { ok: true, ignored: `push to ${event.branch}` };
+      if (!this.config.trustedGitBuilds) return { ok: true, ignored: BUILDS_DISABLED };
       const build = await this.enqueue(project, { kind: 'production', branch: event.branch, commit: event.commit, message: event.message, trigger: 'push' });
       return { ok: true, build: build.id };
     }
@@ -212,6 +217,7 @@ export class GitService implements OnApplicationBootstrap, OnApplicationShutdown
       for (const d of previews) await this.publish.remove(d.id);
       return { ok: true, removed: previews.length };
     }
+    if (!this.config.trustedGitBuilds) return { ok: true, ignored: BUILDS_DISABLED };
     const build = await this.enqueue(project, { kind: 'preview', label, request: event.number, branch: event.branch, commit: event.commit, message: event.title, trigger: `${label} ${event.action}` });
     return { ok: true, build: build.id };
   }

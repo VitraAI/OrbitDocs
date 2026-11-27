@@ -19,6 +19,7 @@ export interface ProjectSummary {
   url: string | null;
   publishedAt: string | null;
   previews: number;
+  trustedGitBuilds: boolean;
   apis: Array<{ apiId: string; title: string; version: string; revision: number }>;
   git: { provider: string; repo: string } | null;
   latest?: { message?: string; branch?: string; commit?: string } | null;

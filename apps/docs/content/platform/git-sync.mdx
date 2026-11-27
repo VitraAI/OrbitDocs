@@ -3,7 +3,9 @@ title: Git sync
 description: Connect a GitHub or GitLab repository so pushes publish the site and every pull or merge request gets a preview.
 ---
 
-With Git sync the platform builds the docs itself. A push to the production branch publishes the site. Every pull request (GitHub) or merge request (GitLab) gets a preview site, a commit status and a comment with its link. Self-managed GitLab and GitHub Enterprise work too.
+In-platform Git builds are disabled by default. Build in a separate CI runner and upload the artifact with [`orbitdocs publish`](./publishing).
+
+When an operator enables trusted local builds, a push to the production branch publishes the site. A GitHub pull request or GitLab merge request gets a preview site, a commit status, and a comment with its link. Self-managed GitLab and GitHub Enterprise are supported.
 
 ## Connect a repository
 
@@ -139,7 +141,7 @@ Previews never add registry revisions; their lint counts are also shown on the d
 
 ## How a build runs
 
-In-platform Git builds are disabled by default. Build your docs on a separate CI runner and upload them with [`orbitdocs publish`](./publishing) to keep the build environment separate from the platform. Existing published sites stay available.
+While local builds are disabled, valid build webhooks are acknowledged and ignored. Existing published sites stay available, and closing a pull or merge request still cleans up its existing preview.
 
 An operator can set `ENABLE_TRUSTED_GIT_BUILDS=true` on every platform replica when all repositories and contributors that can trigger a build are trusted. Local install and build commands run with the platform container's filesystem and network access. The environment allowlist limits the variables passed to the commands.
 

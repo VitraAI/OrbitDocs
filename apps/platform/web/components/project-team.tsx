@@ -498,7 +498,7 @@ function GitSettings({ project, onSaved }: { project: Project; onSaved: () => vo
     outputDir: g?.outputDir ?? 'out',
     token: '',
   });
-  const { data: secrets, reload } = useApi<{ webhookUrl: string; webhookSecret: string } | null>(g ? `/api/projects/${project.slug}/git` : null);
+  const { data: secrets, reload } = useApi<{ webhookUrl: string; webhookSecret: string } | null>(g && project.trustedGitBuilds ? `/api/projects/${project.slug}/git` : null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -538,7 +538,9 @@ function GitSettings({ project, onSaved }: { project: Project; onSaved: () => vo
       {dialog}
       <Setting
         title="Connected Git Repository"
-        description="Pushes to the production branch publish the site. Every pull or merge request gets a preview, linked from a comment and removed when it closes."
+        description={project.trustedGitBuilds
+          ? 'Pushes to the production branch publish the site. Pull and merge requests get a preview that is removed when they close.'
+          : <>In-platform Git builds are disabled. Build in your CI runner and upload with <code>orbitdocs publish</code>. Saved repository settings are available if an operator enables local builds.</>}
         note={error ? <span className="text-[var(--danger)]">{error}</span> : saved ? 'Saved.' : g ? `Connected to ${g.repo}` : 'Not connected.'}
         actions={
           <>
@@ -569,7 +571,7 @@ function GitSettings({ project, onSaved }: { project: Project; onSaved: () => vo
           {field('apiUrl', 'API URL', provider === 'gitlab' ? 'https://gitlab.com/api/v4' : 'https://api.github.com', 'text', provider === 'gitlab' ? 'Self-managed: https://gitlab.acme.com/api/v4' : 'GitHub Enterprise: https://github.acme.com/api/v3')}
         </div>
       </Setting>
-      <Setting title="Build & Output Settings" description="How the platform builds your docs app after cloning the commit." note="Runs in a fresh checkout for every build, with only the build environment below." actions={<Button size="sm" onPress={save}>Save</Button>}>
+      <Setting title="Build & Output Settings" description="Settings for trusted local builds after the platform clones the commit." note="Settings apply when local builds are enabled." actions={<Button size="sm" onPress={save}>Save</Button>}>
         <div className="grid gap-4 md:grid-cols-2">
           {field('docsDir', 'Root Directory', 'docs')}
           {field('outputDir', 'Output Directory', 'out')}
@@ -579,7 +581,7 @@ function GitSettings({ project, onSaved }: { project: Project; onSaved: () => vo
         </div>
       </Setting>
       {g ? <BuildEnv project={project} onSaved={onSaved} /> : null}
-      {secrets ? (
+      {project.trustedGitBuilds && secrets ? (
         <Setting title="Webhook" description={provider === 'gitlab' ? 'In GitLab: Settings → Webhooks, with push and merge request events.' : 'In GitHub: Settings → Webhooks, content type JSON, with pushes and pull requests.'}>
           <div className="flex flex-col gap-2">
             <span className="text-[13px] text-[var(--muted)]">URL</span>

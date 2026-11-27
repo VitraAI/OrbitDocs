@@ -61,6 +61,7 @@ export class ProjectsService {
     const { git, siteEnv, ...rest } = p;
     return {
       ...rest,
+      trustedGitBuilds: this.config.trustedGitBuilds,
       siteEnvKeys: siteEnv.map((v) => v.key),
       // Secrets stay on the server: build variables are listed by name only.
       git: git ? { ...git, tokenEncrypted: undefined, hasToken: Boolean(git.tokenEncrypted), webhookSecret: undefined, buildEnv: undefined, envKeys: (git.buildEnv ?? []).map((v) => v.key), webUrl: repoWebUrl(git) } : null,
