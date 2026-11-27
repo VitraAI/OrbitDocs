@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
@@ -50,14 +50,18 @@ function measure(dir: string): { files: number; bytes: number } {
   let bytes = 0;
   for (const name of readdirSync(dir)) {
     const f = join(dir, name);
-    const s = statSync(f);
+    // lstat checks the entry itself. A generated logo symlink is refused
+    // before files are copied into the deployment.
+    const s = lstatSync(f);
     if (s.isDirectory()) {
       const m = measure(f);
       files += m.files;
       bytes += m.bytes;
-    } else {
+    } else if (s.isFile()) {
       files++;
       bytes += s.size;
+    } else {
+      throw new BadRequestException('Build outputs must contain only regular files and directories.');
     }
   }
   return { files, bytes };
@@ -144,7 +148,10 @@ export class PublishService {
       ? readdirSync(specsDir)
           .filter((f) => f.endsWith('.json'))
           .map((f) => {
-            const raw = readFileSync(join(specsDir, f), 'utf8');
+            const path = join(specsDir, f);
+            // Apply the same rule before reading and linting a spec.
+            if (!lstatSync(path).isFile()) throw new BadRequestException('OpenAPI specs must be regular files.');
+            const raw = readFileSync(path, 'utf8');
             const spec = JSON.parse(raw) as { info?: { title?: string; version?: string }; paths?: Record<string, Record<string, unknown>> };
             return { apiId: f.replace(/\.json$/, ''), spec, canonical: stableStringify(spec) };
           })
@@ -159,10 +166,10 @@ export class PublishService {
       }
     }
 
-    if (!existsSync(join(from.site, 'index.html')) && !readdirSync(from.site).some((f) => statSync(join(from.site, f)).isDirectory())) {
+    const { files, bytes } = measure(from.site);
+    if (!existsSync(join(from.site, 'index.html')) && !readdirSync(from.site).some((f) => lstatSync(join(from.site, f)).isDirectory())) {
       throw new BadRequestException('The site folder has no index.html: is it a static build (output.mode: static)?');
     }
-    const { files, bytes } = measure(from.site);
     // The registry revision each spec matches: a production publish adds one when the spec changed.
     const latest = new Map<string, typeof specVersions.$inferSelect>();
     for (const s of linted) {

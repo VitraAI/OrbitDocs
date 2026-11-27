@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { decrypt, encrypt, hashPassword, verifyPassword } from './crypto';
 import type { GitSettings } from './db/schema';
 import { parseWebhook, previewComment, redactor } from './git/git.service';
-import { autoInstall, buildEnv, cloneUrl, gitAuthEnv, repoWebUrl } from './git/repo';
+import { autoInstall, buildEnv, buildPath, cloneUrl, gitAuthEnv, repoWebUrl } from './git/repo';
 import { guardedFetch, isBlockedAddress, parseOutboundAllow } from './hosting/outbound';
 import { applyEnvChanges, hostedAccess, hostedSiteEnv, siteEnvNames } from './hosting/site-env';
 
@@ -152,6 +152,23 @@ describe('automatic install', () => {
       ['service', 'npm install'],
       ['service/docs', 'npm install'],
     ]);
+  });
+});
+
+describe('checkout-bound build paths', () => {
+  const root = mkdtempSync(join(tmpdir(), 'od-build-path-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it('allows regular output folders and rejects resolved paths outside the checkout', () => {
+    const checkout = join(root, 'checkout');
+    const site = join(checkout, 'docs', 'out');
+    const unrelated = join(root, 'shared-fixture');
+    mkdirSync(site, { recursive: true });
+    mkdirSync(unrelated);
+    symlinkSync(unrelated, join(checkout, 'outside'));
+    expect(buildPath(checkout, checkout, 'docs/out')).toBe(realpathSync(site));
+    expect(buildPath(checkout, checkout, 'docs/openapi', true)).toBe(join(realpathSync(checkout), 'docs/openapi'));
+    expect(() => buildPath(checkout, checkout, 'outside')).toThrow('inside the repository');
   });
 });
 
