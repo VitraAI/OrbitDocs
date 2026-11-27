@@ -1,7 +1,25 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { GitSettings } from '../db/schema';
+
+/** Build settings are repository-relative, including after following links. */
+export function buildPath(repo: string, cwd: string, path: string, allowMissing = false): string {
+  const root = realpathSync(repo);
+  const candidate = resolve(realpathSync(cwd), path);
+  // Compare path components relative to the real checkout. For example,
+  // docs/out stays in scope, while a symlink to a sibling of the checkout fails.
+  const scoped = (file: string) => {
+    const rel = relative(root, file);
+    return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  };
+  if (isAbsolute(path) || !scoped(candidate)) throw new Error('Build path must stay inside the repository.');
+  // Metadata and OpenAPI output are optional for a static docs site.
+  if (allowMissing && !existsSync(candidate)) return candidate;
+  const canonical = realpathSync(candidate);
+  if (!scoped(canonical)) throw new Error('Build path must stay inside the repository.');
+  return canonical;
+}
 
 /** The repository's HTTPS base (`https://host/owner/repo`), or null for a local clone path. */
 function httpsBase(git: Pick<GitSettings, 'provider' | 'repo' | 'apiUrl' | 'cloneUrl'>): string | null {
