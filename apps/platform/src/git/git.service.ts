@@ -170,8 +170,9 @@ export class GitService implements OnApplicationBootstrap, OnApplicationShutdown
         deadLetter: BUILD_DEAD_QUEUE,
       })
       .catch(() => undefined);
-    await this.boss.work<BuildJob>(BUILD_QUEUE, { localConcurrency: this.concurrency }, async ([job]) => {
-      if (job) await this.run(job.data.buildId, job.retryCount ?? 0);
+    // pg-boss only includes the retry count when a worker requests metadata.
+    await this.boss.work<BuildJob>(BUILD_QUEUE, { localConcurrency: this.concurrency, includeMetadata: true }, async ([job]) => {
+      if (job) await this.run(job.data.buildId, job.retryCount);
     });
     // Out of retries (the worker died every time): the build failed.
     await this.boss.work<BuildJob>(BUILD_DEAD_QUEUE, async ([job]) => {
@@ -257,7 +258,7 @@ export class GitService implements OnApplicationBootstrap, OnApplicationShutdown
       await this.db
         .update(builds)
         .set({ status: 'failed', finishedAt: new Date(), log: `${BUILDS_DISABLED}\n` })
-        .where(eq(builds.id, build.id));
+        .where(and(eq(builds.id, build.id), eq(builds.status, build.status)));
       return;
     }
     const [project] = await this.db.select().from(projects).where(eq(projects.id, build.projectId));

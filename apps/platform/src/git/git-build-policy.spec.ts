@@ -1,10 +1,11 @@
 import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { loadConfig } from '../config';
 import type { Db } from '../db';
 import type { PublishService } from '../projects/publish.service';
-import { GitService } from './git.service';
+import { BUILD_QUEUE, GitService } from './git.service';
 
 const config = (value?: string) =>
   loadConfig({ PLATFORM_SECRET: 's'.repeat(40), ENABLE_TRUSTED_GIT_BUILDS: value });
@@ -15,6 +16,32 @@ describe('trusted Git build policy', () => {
     expect(config('false').trustedGitBuilds).toBe(false);
     expect(config('yes').trustedGitBuilds).toBe(false);
     expect(config('true').trustedGitBuilds).toBe(true);
+  });
+
+  it('requests queue metadata and passes the retry count through', async () => {
+    const git = new GitService({} as Db, config(), {} as PublishService);
+    const boss = git['boss'];
+    vi.spyOn(boss, 'start').mockResolvedValue(boss);
+    vi.spyOn(boss, 'createQueue').mockResolvedValue(undefined);
+    const work = vi.spyOn(boss, 'work').mockResolvedValue('worker');
+    const run = vi
+      .spyOn(git as unknown as { run(id: string, attempt: number): Promise<void> }, 'run')
+      .mockResolvedValue(undefined);
+
+    await git.onApplicationBootstrap();
+
+    expect(work).toHaveBeenCalledWith(
+      BUILD_QUEUE,
+      expect.objectContaining({ includeMetadata: true }),
+      expect.any(Function),
+    );
+    const [, , handler] = work.mock.calls[0] as unknown as [
+      string,
+      unknown,
+      (jobs: { data: { buildId: string }; retryCount: number }[]) => Promise<void>,
+    ];
+    await handler([{ data: { buildId: 'build-1' }, retryCount: 1 }]);
+    expect(run).toHaveBeenCalledWith('build-1', 1);
   });
 
   it('rejects new work before looking up or writing queue records', async () => {
@@ -103,7 +130,8 @@ describe('trusted Git build policy', () => {
     const select = vi.fn().mockReturnValue({
       from: () => ({ where: async () => [{ id: 'build-1', status }] }),
     });
-    const set = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
+    const where = vi.fn().mockResolvedValue(undefined);
+    const set = vi.fn().mockReturnValue({ where });
     const git = new GitService(
       { select, update: () => ({ set }) } as unknown as Db,
       config(),
@@ -118,5 +146,8 @@ describe('trusted Git build policy', () => {
       finishedAt: expect.any(Date),
       log: expect.stringContaining('Build in your CI runner'),
     });
+    const condition = new PgDialect().sqlToQuery(where.mock.calls[0]![0]);
+    expect(condition.sql).toContain('"builds"."status"');
+    expect(condition.params).toEqual(['build-1', status]);
   });
 });
