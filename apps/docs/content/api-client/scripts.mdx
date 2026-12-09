@@ -35,12 +35,16 @@ Send the request. The response panel shows **Tests 2/2**, and the next request c
 
 ## How scripts run
 
-1. The request is built: variables resolved, auth applied.
+1. The request is built: variables resolved. The **Auth** tab's credentials are not added yet.
 2. The pre-request script runs. Changes to `pm.request` are applied.
 3. Variables set by the script are resolved again in the URL, headers and body.
-4. The request is sent.
-5. The post-response script runs with `pm.response`.
-6. Variable changes are saved, and tests and logs appear in the response panel.
+4. The URL must keep its scheme, host and port. If the script changed them, the request stops with "The request origin changed. Edit the destination in the request before sending."
+5. The **Auth** tab's credentials are added, from variables as they were before the script ran.
+6. The request is sent. A request with a script or with auth does not follow redirects.
+7. The post-response script runs with `pm.response`.
+8. Variable changes are saved, and tests and logs appear in the response panel.
+
+A variable that the pre-request script sets is used in the URL, headers and body, but not by the **Auth** tab. To compute a credential in a script, set **Auth** to **No auth** and add the header in the script, for example `pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token })`, or set the variable in an earlier request.
 
 A script can use `await`; the whole script runs as an async function. It has 5 seconds to finish. An error in the pre-request script stops the request. An error in the post-response script is logged to **Console**.
 
@@ -76,7 +80,7 @@ Available in both scripts. Changes only matter in the pre-request script.
 
 | Member | Type |
 | --- | --- |
-| `pm.request.url` | String, read and write |
+| `pm.request.url` | String, read and write. The path and query can change; the scheme, host and port can't. |
 | `pm.request.method` | String, read and write |
 | `pm.request.body` | String, read and write. Objects are saved as JSON. |
 | `pm.request.headers.get(name)` | Header value. Names are case-insensitive. |

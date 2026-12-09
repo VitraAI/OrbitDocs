@@ -111,9 +111,11 @@ The **Auth** tab sets how the request authenticates:
 
 A collection's auth is generated from your spec's security scheme. It uses variables: `{{apiKey}}`, `{{token}}`, `{{username}}` and `{{password}}`, or `{{clientId}}` and `{{clientSecret}}`. Set their values once in your environment.
 
+Credentials go only to the request's own host. A pre-request script can't move the request to another scheme, host or port, the **Auth** tab reads variables as they were before the script ran, and a request with auth doesn't follow redirects. See [How scripts run](/api-client/scripts#how-scripts-run).
+
 ### OAuth 2.0 client credentials
 
-Fill in **Token URL**, **Client ID**, **Client secret** and **Scope**. On each send, the client posts a `client_credentials` grant to the token URL and uses the `access_token` it returns. To skip that call, paste a token in **Access token**.
+Fill in **Token URL**, **Client ID**, **Client secret** and **Scope**. On each send, the client posts a `client_credentials` grant to the token URL and uses the `access_token` it returns. That post doesn't follow redirects, so the token URL must be the final one. To skip that call, paste a token in **Access token**.
 
 The token URL must allow the docs origin in CORS too.
 

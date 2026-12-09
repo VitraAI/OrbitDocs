@@ -1,0 +1,20 @@
+# Dependabot version updates for the GitHub Actions in .github/workflows.
+# The workflows pin every action to a commit SHA with its release as a comment
+# (# vX.Y.Z). Dependabot alerts do not cover SHA-pinned actions, so this is
+# what proposes new releases. Minor and patch updates come as one grouped pull
+# request a week; each major (all four actions are one or more majors behind)
+# comes on its own, because release.yml publishes to npm.
+# CI runs on each; nothing merges without review.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: 'ci(deps)'

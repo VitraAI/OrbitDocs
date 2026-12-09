@@ -28,6 +28,9 @@ async function oauthToken(auth: Extract<AuthDraft, { type: 'oauth2' }>, vars: Re
   if (auth.token) return interpolate(auth.token, vars);
   const res = await fetch(interpolate(auth.tokenUrl, vars), {
     method: 'POST',
+    // This POST carries a client secret. An HTTP 307 must not replay it at a
+    // second destination.
+    redirect: 'error',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'client_credentials',
@@ -48,7 +51,24 @@ export async function buildRequest(draft: RequestDraft, ctx: SendContext, vars: 
   const u = new URL(url, typeof window === 'undefined' ? 'http://localhost' : window.location.href);
   for (const p of enabled(draft.params)) u.searchParams.append(interpolate(p.key, vars), interpolate(p.value, vars));
   const headers: KV[] = enabled(draft.headers).map((h) => ({ ...h, key: interpolate(h.key, vars), value: interpolate(h.value, vars) }));
-  const auth = effectiveAuth(draft, ctx.collection);
+  const b = draft.body;
+  let body: string | undefined;
+  const has = (name: string) => headers.some((h) => h.key.toLowerCase() === name);
+  if (b.mode === 'json' || b.mode === 'raw') {
+    body = interpolate(b.raw, vars);
+    if (!has('content-type')) headers.push({ key: 'Content-Type', value: b.mode === 'json' ? 'application/json' : (b.contentType ?? 'text/plain'), enabled: true });
+  } else if (b.mode === 'form-urlencoded') {
+    body = new URLSearchParams(enabled(b.form).map((f) => [interpolate(f.key, vars), interpolate(f.value, vars)])).toString();
+    if (!has('content-type')) headers.push({ key: 'Content-Type', value: 'application/x-www-form-urlencoded', enabled: true });
+  }
+  const request = { url: u.toString(), method: draft.method.toUpperCase(), headers, body, ...(b.mode === 'multipart' ? { form: enabled(b.form) } : {}) };
+  return applyAuth(request, effectiveAuth(draft, ctx.collection), vars);
+}
+
+/** Apply trusted auth only after an edited request has passed its origin check. */
+async function applyAuth<T extends ScriptRequest>(request: T, auth: AuthDraft, vars: Record<string, string>): Promise<T> {
+  const u = new URL(request.url);
+  const headers = [...request.headers];
   if (auth.type === 'apiKey' && auth.name) {
     const value = interpolate(auth.value, vars);
     if (auth.in === 'query') u.searchParams.set(auth.name, value);
@@ -60,17 +80,7 @@ export async function buildRequest(draft: RequestDraft, ctx: SendContext, vars: 
   } else if (auth.type === 'oauth2') {
     headers.push({ key: 'Authorization', value: `Bearer ${await oauthToken(auth, vars)}`, enabled: true });
   }
-  const b = draft.body;
-  let body: string | undefined;
-  const has = (name: string) => headers.some((h) => h.key.toLowerCase() === name);
-  if (b.mode === 'json' || b.mode === 'raw') {
-    body = interpolate(b.raw, vars);
-    if (!has('content-type')) headers.push({ key: 'Content-Type', value: b.mode === 'json' ? 'application/json' : (b.contentType ?? 'text/plain'), enabled: true });
-  } else if (b.mode === 'form-urlencoded') {
-    body = new URLSearchParams(enabled(b.form).map((f) => [interpolate(f.key, vars), interpolate(f.value, vars)])).toString();
-    if (!has('content-type')) headers.push({ key: 'Content-Type', value: 'application/x-www-form-urlencoded', enabled: true });
-  }
-  return { url: u.toString(), method: draft.method.toUpperCase(), headers, body, ...(b.mode === 'multipart' ? { form: enabled(b.form) } : {}) };
+  return { ...request, url: u.toString(), headers };
 }
 
 /** Files picked for multipart rows, keyed by `<requestId>:<row index>` (not persisted). */
@@ -100,9 +110,14 @@ export async function sendRequest(draft: RequestDraft, ctx: SendContext): Promis
   const info = { id: draft.id, name: draft.name };
 
   try {
-    let vars = scope(ctx.globals, ctx.environment, runVars);
-    let request = await buildRequest(draft, ctx, vars);
-    for (const script of [ctx.collection?.preRequestScript ?? '', draft.preRequestScript]) {
+    const initialVars = scope(ctx.globals, ctx.environment, runVars);
+    const auth = effectiveAuth(draft, ctx.collection);
+    // The script can edit a path before structured auth is applied. Hand-entered
+    // headers and ordinary script variables are still part of the script input.
+    let request = await buildRequest({ ...draft, auth: { type: 'none' } }, ctx, initialVars);
+    const target = new URL(request.url);
+    const preScripts = [ctx.collection?.preRequestScript ?? '', draft.preRequestScript].filter((script) => script.trim());
+    for (const script of preScripts) {
       const pre = await runScript({ script, phase: 'pre', request, environment: env, globals, variables: runVars, info });
       tests.push(...pre.tests);
       logs.push(...pre.logs);
@@ -113,8 +128,18 @@ export async function sendRequest(draft: RequestDraft, ctx: SendContext): Promis
       request = { ...request, ...pre.request };
     }
     // Scripts may have set variables used by the request itself.
-    vars = { ...globals, ...env, ...runVars };
+    const vars = { ...globals, ...env, ...runVars };
     request = { ...request, url: interpolate(request.url, vars), headers: request.headers.map((h) => ({ ...h, value: interpolate(h.value, vars) })), body: request.body && interpolate(request.body, vars) };
+    // Allow a same-origin edit such as changing /items to /items?page=2.
+    // A different scheme, host or port requires editing the request directly.
+    const resolved = new URL(request.url, target);
+    if (resolved.origin !== target.origin || resolved.username || resolved.password) {
+      throw new Error('The request origin changed. Edit the destination in the request before sending.');
+    }
+    request.url = resolved.toString();
+    // A script can update ordinary variables without replacing the original
+    // auth settings, such as the configured OAuth token endpoint.
+    const authenticated = await applyAuth(request, auth, initialVars);
 
     let payload: BodyInit | undefined = request.body;
     if (request.form) {
@@ -127,11 +152,14 @@ export async function sendRequest(draft: RequestDraft, ctx: SendContext): Promis
       payload = fd;
     }
     const started = performance.now();
+    // Credentials and script edits stay with the URL they were checked against.
+    const redirect: RequestRedirect = preScripts.length || auth.type !== 'none' ? 'error' : 'follow';
     let response: ResponseData;
     try {
-      const res = await fetch(request.url, {
+      const res = await fetch(authenticated.url, {
         method: request.method,
-        headers: request.headers.map((h) => [h.key, h.value] as [string, string]),
+        headers: authenticated.headers.map((h) => [h.key, h.value] as [string, string]),
+        redirect,
         body: ['GET', 'HEAD'].includes(request.method) ? undefined : payload,
         signal: ctx.signal,
       });
@@ -154,7 +182,11 @@ export async function sendRequest(draft: RequestDraft, ctx: SendContext): Promis
         time: Math.round(performance.now() - started),
         size: 0,
         url: request.url,
-        error: `${(e as Error).message}. The API must allow this origin in CORS, or use a proxy.`,
+        // A browser reports a refused redirect like a CORS failure, so name both.
+        error:
+          redirect === 'error'
+            ? `${(e as Error).message}. The API must allow this origin in CORS, or use a proxy. If it answered with a redirect: a request with auth or a script does not follow redirects, so send it to the final URL.`
+            : `${(e as Error).message}. The API must allow this origin in CORS, or use a proxy.`,
       };
     }
 

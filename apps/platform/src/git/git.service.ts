@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap, type OnApplicationShutdown, UnauthorizedException } from '@nestjs/common';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
@@ -12,7 +12,7 @@ import { decrypt } from '../crypto';
 import type { Db } from '../db';
 import { builds, deployments, type GitSettings, projects, type SpecLint } from '../db/schema';
 import { PublishService } from '../projects/publish.service';
-import { autoInstall, buildEnv, cloneUrl, gitAuthEnv } from './repo';
+import { autoInstall, buildEnv, buildPath, cloneUrl, gitAuthEnv } from './repo';
 
 type Project = typeof projects.$inferSelect;
 
@@ -272,26 +272,28 @@ export class GitService implements OnApplicationBootstrap, OnApplicationShutdown
       const gitEnv = { ...buildEnv(process.env), ...gitAuthEnv(git, token, url) };
       await append(`$ git clone ${redact(url)}\n`);
       await this.exec('git', ['clone', '--quiet', '--no-checkout', url, 'repo'], work, append, gitEnv, mask);
-      const repo = join(work, 'repo');
+      const repo = realpathSync(join(work, 'repo'));
       await this.exec('git', ['fetch', '--quiet', 'origin', build.commit], repo, append, gitEnv, mask).catch(() => undefined);
       await append(`$ git checkout ${build.commit}\n`);
       await this.exec('git', ['checkout', '--quiet', build.commit], repo, append, buildEnv(process.env), mask);
 
-      const docs = resolve(repo, git.docsDir);
-      if (!docs.startsWith(repo + sep) && docs !== repo) throw new Error('docsDir must be inside the repository');
+      // Resolve directories before running commands or reading generated output.
+      // Automatic installs still select the appropriate lockfile root.
+      const docs = buildPath(repo, repo, git.docsDir);
       // An empty install command installs from the lockfiles: the docs app and the Nest app it extracts from.
-      const install: Array<[string, string]> = git.installCommand ? [[docs, git.installCommand]] : autoInstall(repo, docs).map(([dir, command]) => [resolve(repo, dir), command]);
+      const install: Array<[string, string]> = git.installCommand ? [[docs, git.installCommand]] : autoInstall(repo, docs).map(([dir, command]) => [buildPath(repo, repo, dir), command]);
       if (!git.installCommand) await append(install.length ? `Install: automatic, from ${install.map(([dir]) => (dir === repo ? '.' : dir.slice(repo.length + 1))).join(', ')}\n` : 'Install: automatic, nothing to install (no package.json)\n');
       if (Object.keys(projectEnv).length) await append(`Build environment: ${Object.keys(projectEnv).join(', ')}\n`);
       for (const [cwd, command] of [...install, ...(git.buildCommand ? [[docs, git.buildCommand] as [string, string]] : [])]) {
         await append(`$ ${cwd === docs ? '' : `(cd ${cwd === repo ? '.' : cwd.slice(repo.length + 1)}) `}${command}\n`);
         await this.exec('sh', ['-c', command], cwd, append, env, mask);
       }
-      const site = resolve(docs, git.outputDir);
-      const meta = existsSync(join(docs, '.orbitdocs', 'build.json')) ? (JSON.parse(readFileSync(join(docs, '.orbitdocs', 'build.json'), 'utf8')) as { basePath?: string }) : {};
+      const site = buildPath(repo, docs, git.outputDir);
+      const metaPath = buildPath(repo, docs, '.orbitdocs/build.json', true);
+      const meta = existsSync(metaPath) ? (JSON.parse(readFileSync(metaPath, 'utf8')) as { basePath?: string }) : {};
       const result = await this.publish.fromDirectory(
         project,
-        { site, specs: join(docs, 'openapi') },
+        { site, specs: buildPath(repo, docs, 'openapi', true) },
         { basePath: meta.basePath ?? '', kind: build.kind, label: build.label ?? undefined, meta: { branch: build.branch, commit: build.commit, message: build.message ?? undefined } },
         { email: `git:${git.provider}` },
       );
