@@ -13,6 +13,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { decrypt, encrypt, hashPassword, verifyPassword } from './crypto';
 import type { GitSettings } from './db/schema';
 import { parseWebhook, previewComment, redactor } from './git/git.service';
+import { PublishService } from './projects/publish.service';
 import { autoInstall, buildEnv, buildPath, cloneUrl, gitAuthEnv, repoWebUrl } from './git/repo';
 import { guardedFetch, isBlockedAddress, parseOutboundAllow } from './hosting/outbound';
 import { applyEnvChanges, hostedAccess, hostedSiteEnv, siteEnvNames } from './hosting/site-env';
@@ -169,6 +170,51 @@ describe('checkout-bound build paths', () => {
     expect(buildPath(checkout, checkout, 'docs/out')).toBe(realpathSync(site));
     expect(buildPath(checkout, checkout, 'docs/openapi', true)).toBe(join(realpathSync(checkout), 'docs/openapi'));
     expect(() => buildPath(checkout, checkout, 'outside')).toThrow('inside the repository');
+  });
+
+  it('rejects absolute and parent paths, and allows a link that stays in the checkout', () => {
+    const checkout = join(root, 'checkout-2');
+    mkdirSync(join(checkout, 'docs', 'dist'), { recursive: true });
+    symlinkSync(join(checkout, 'docs', 'dist'), join(checkout, 'docs', 'out'));
+    expect(() => buildPath(checkout, checkout, '/etc')).toThrow('inside the repository');
+    expect(() => buildPath(checkout, join(checkout, 'docs'), '../../elsewhere')).toThrow('inside the repository');
+    expect(() => buildPath(checkout, checkout, '..', true)).toThrow('inside the repository');
+    expect(buildPath(checkout, join(checkout, 'docs'), 'out')).toBe(realpathSync(join(checkout, 'docs', 'dist')));
+  });
+});
+
+describe('publish inputs are regular files', () => {
+  const root = mkdtempSync(join(tmpdir(), 'od-publish-inputs-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  // Only the checks before the first database access run: no database is given.
+  const publish = new PublishService(undefined as never, undefined as never, undefined as never);
+  const project = { blockOnLint: false } as never;
+  const manifest = { kind: 'preview', label: 'review' } as const;
+  const actor = { email: 'git:github' };
+  const outside = join(root, 'outside.txt');
+  writeFileSync(outside, 'not part of the build');
+
+  function build(name: string) {
+    const dir = join(root, name);
+    mkdirSync(join(dir, 'site', 'assets'), { recursive: true });
+    mkdirSync(join(dir, 'specs'));
+    writeFileSync(join(dir, 'site', 'index.html'), '<!doctype html>');
+    return { site: join(dir, 'site'), specs: join(dir, 'specs') };
+  }
+
+  it('refuses a symlinked OpenAPI spec before reading it', async () => {
+    const from = build('spec-link');
+    symlinkSync(outside, join(from.specs, 'api.json'));
+    await expect(publish.fromDirectory(project, from, manifest, actor)).rejects.toThrow('OpenAPI specs must be regular files.');
+  });
+
+  it('refuses a symlinked file or folder in the site output', async () => {
+    const file = build('site-file-link');
+    symlinkSync(outside, join(file.site, 'assets', 'logo.svg'));
+    await expect(publish.fromDirectory(project, file, manifest, actor)).rejects.toThrow('Build outputs must contain only regular files and directories.');
+    const folder = build('site-folder-link');
+    symlinkSync(root, join(folder.site, 'assets', 'more'));
+    await expect(publish.fromDirectory(project, folder, manifest, actor)).rejects.toThrow('Build outputs must contain only regular files and directories.');
   });
 });
 
