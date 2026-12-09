@@ -75,6 +75,8 @@ When the client meets `{{name}}`, it looks in this order and uses the first valu
 
 Variables that are switched off are skipped. A name found nowhere stays as `{{name}}` in the request, and its chip turns red.
 
+The **Auth** tab reads variables as they were before the request's pre-request script ran, so a variable that script sets is not used for its credentials. See [How scripts run](/api-client/scripts#how-scripts-run).
+
 **Globals** are available with any environment, in every collection. Use them for values that don't change per server, such as a user id you test with.
 
 ## Secret variables

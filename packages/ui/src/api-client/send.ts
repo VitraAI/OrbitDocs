@@ -152,12 +152,14 @@ export async function sendRequest(draft: RequestDraft, ctx: SendContext): Promis
       payload = fd;
     }
     const started = performance.now();
+    // Credentials and script edits stay with the URL they were checked against.
+    const redirect: RequestRedirect = preScripts.length || auth.type !== 'none' ? 'error' : 'follow';
     let response: ResponseData;
     try {
       const res = await fetch(authenticated.url, {
         method: request.method,
         headers: authenticated.headers.map((h) => [h.key, h.value] as [string, string]),
-        redirect: preScripts.length || auth.type !== 'none' ? 'error' : 'follow',
+        redirect,
         body: ['GET', 'HEAD'].includes(request.method) ? undefined : payload,
         signal: ctx.signal,
       });
@@ -180,7 +182,11 @@ export async function sendRequest(draft: RequestDraft, ctx: SendContext): Promis
         time: Math.round(performance.now() - started),
         size: 0,
         url: request.url,
-        error: `${(e as Error).message}. The API must allow this origin in CORS, or use a proxy.`,
+        // A browser reports a refused redirect like a CORS failure, so name both.
+        error:
+          redirect === 'error'
+            ? `${(e as Error).message}. The API must allow this origin in CORS, or use a proxy. If it answered with a redirect: a request with auth or a script does not follow redirects, so send it to the final URL.`
+            : `${(e as Error).message}. The API must allow this origin in CORS, or use a proxy.`,
       };
     }
 

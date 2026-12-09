@@ -45,6 +45,23 @@ describe('sendRequest', () => {
       expect.objectContaining({ headers: [['Authorization', 'Bearer synthetic']], redirect: 'error' }));
   });
 
+  it('says a refused redirect may be why an authenticated request failed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    }));
+    vi.mocked(runScript).mockImplementation(async ({ request: before }) => ({
+      tests: [], logs: [], request: before, variables: {}, environment: {}, globals: {},
+    }));
+    const authed = await sendRequest(
+      { ...request, auth: { type: 'bearer', token: 'synthetic' } },
+      { collection: collectionBase, environment: undefined, globals: [] },
+    );
+    expect(authed.response?.status).toBe(0);
+    expect(authed.response?.error).toContain('does not follow redirects, so send it to the final URL');
+    const plain = await sendRequest(request, { collection: collectionBase, environment: undefined, globals: [] });
+    expect(plain.response?.error).toBe('Failed to fetch. The API must allow this origin in CORS, or use a proxy.');
+  });
+
   it('requires a new request when the script changes its destination', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
