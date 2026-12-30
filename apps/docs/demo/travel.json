@@ -239,11 +239,11 @@
             "name": "Idempotency-Key",
             "required": false,
             "in": "header",
+            "description": "Unique key per booking attempt; retries with the same key return the first result.",
             "schema": {
               "type": "string",
               "example": "a3f1c2d4-booking-8812"
-            },
-            "description": "Unique key per booking attempt; retries with the same key return the first result."
+            }
           }
         ],
         "requestBody": {
@@ -875,7 +875,12 @@
             "in": "query",
             "description": "`pdf` to print, `png` for the barcode image (wallet apps), `json` to render your own.",
             "schema": {
-              "$ref": "#/components/schemas/BoardingPassFormat"
+              "default": "pdf",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BoardingPassFormat"
+                }
+              ]
             }
           },
           {
@@ -1694,11 +1699,11 @@
             "name": "Idempotency-Key",
             "required": true,
             "in": "header",
+            "description": "Unique key per payment attempt (a UUID works). Keys are kept for 24 hours.",
             "schema": {
               "type": "string",
               "example": "8e03978e-40d5-43e8-bc93-6894a57f9324"
-            },
-            "description": "Unique key per payment attempt (a UUID works). Keys are kept for 24 hours."
+            }
           }
         ],
         "requestBody": {
@@ -3734,7 +3739,7 @@
         "tags": [
           "Flights"
         ],
-        "description": "The first flight search, with page numbers instead of cursors. It is\nslower on large result sets and is switched off on 31 March 2032.\n\n> [!WARNING]\n> Deprecated: use [Search flights](#search-flights). Rename `destination`\n> to `destinationId`, and follow `page.nextCursor` instead of counting pages.",
+        "description": "The first flight search, with page numbers instead of cursors. It is\nslower on large result sets and is switched off after its sunset date.\n\n> [!WARNING]\n> Deprecated: use [Search flights](#search-flights). Rename `destination`\n> to `destinationId`, and follow `page.nextCursor` instead of counting pages.",
         "x-orbitdocs-order": 3,
         "x-orbitdocs-stability": "deprecated",
         "deprecated": true,

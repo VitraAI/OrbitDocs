@@ -4,14 +4,14 @@
   "description": "OrbitDocs React components: Scalar-style API reference, MDX components and the HeroUI theme.",
   "license": "MIT",
   "author": "Vitra.ai (https://vitra.ai)",
-  "homepage": "https://github.com/Vitra-Universe/OrbitDocs/tree/main/packages/ui#readme",
+  "homepage": "https://github.com/VitraAI/OrbitDocs/tree/main/packages/ui#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Vitra-Universe/OrbitDocs.git",
+    "url": "git+https://github.com/VitraAI/OrbitDocs.git",
     "directory": "packages/ui"
   },
   "bugs": {
-    "url": "https://github.com/Vitra-Universe/OrbitDocs/issues"
+    "url": "https://github.com/VitraAI/OrbitDocs/issues"
   },
   "type": "module",
   "sideEffects": [

@@ -21,7 +21,7 @@
     "release": "turbo run build --filter=./packages/* && changeset publish"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.1.0",
     "@types/node": "^22.19.0",
     "prettier": "^3.9.9",
     "turbo": "^2.11.7",

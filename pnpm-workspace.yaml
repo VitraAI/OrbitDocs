@@ -21,3 +21,9 @@ minimumReleaseAgeExclude:
 # One @types/node everywhere, so every package shares one copy of Next and Fumadocs.
 overrides:
   '@types/node': ^22.20.5
+  # Fixed versions their parents don't use yet. Drop a line once the parent's newest release does.
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12
+  '@hey-api/json-schema-ref-parser>js-yaml': ^4.3.2
+  '@hey-api/shared>cross-spawn': ^7.1.1
+  '@hey-api/shared>semver': ^7.8.6
+  '@nestjs/cli>minimatch': ^11.0.25

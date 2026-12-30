@@ -4,14 +4,14 @@
   "description": "OrbitDocs spec pipeline: filter documented operations, standard errors, completeness checks, reference model.",
   "license": "MIT",
   "author": "Vitra.ai (https://vitra.ai)",
-  "homepage": "https://github.com/Vitra-Universe/OrbitDocs/tree/main/packages/openapi#readme",
+  "homepage": "https://github.com/VitraAI/OrbitDocs/tree/main/packages/openapi#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Vitra-Universe/OrbitDocs.git",
+    "url": "git+https://github.com/VitraAI/OrbitDocs.git",
     "directory": "packages/openapi"
   },
   "bugs": {
-    "url": "https://github.com/Vitra-Universe/OrbitDocs/issues"
+    "url": "https://github.com/VitraAI/OrbitDocs/issues"
   },
   "type": "module",
   "main": "./dist/index.cjs",
@@ -34,11 +34,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@scalar/openapi-parser": "^0.29.10",
+    "@scalar/openapi-parser": "^0.29.15",
     "@scalar/openapi-upgrader": "^0.4.1"
   },
   "devDependencies": {
-    "tsup": "^8.5.1"
+    "tsup": "^9.0.0"
   },
   "publishConfig": {
     "access": "public",

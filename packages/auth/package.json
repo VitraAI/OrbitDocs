@@ -4,14 +4,14 @@
   "description": "Private docs for OrbitDocs: access rules, SSO (Google, Microsoft, Okta, Auth0, Clerk, Keycloak), product-session reuse (Supabase, Clerk, Firebase, Appwrite), personalization and audit.",
   "license": "MIT",
   "author": "Vitra.ai (https://vitra.ai)",
-  "homepage": "https://github.com/Vitra-Universe/OrbitDocs/tree/main/packages/auth#readme",
+  "homepage": "https://github.com/VitraAI/OrbitDocs/tree/main/packages/auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Vitra-Universe/OrbitDocs.git",
+    "url": "git+https://github.com/VitraAI/OrbitDocs.git",
     "directory": "packages/auth"
   },
   "bugs": {
-    "url": "https://github.com/Vitra-Universe/OrbitDocs/issues"
+    "url": "https://github.com/VitraAI/OrbitDocs/issues"
   },
   "type": "module",
   "main": "./dist/index.cjs",
@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "oauth2-mock-server": "^9.2.0",
-    "tsup": "^8.5.1",
+    "tsup": "^9.0.0",
     "@types/react": "^19.3.0",
     "react": "^19.3.0"
   },
