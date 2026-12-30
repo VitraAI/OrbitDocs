@@ -44,15 +44,28 @@ its own `CHANGELOG.md`; operators update with `git pull` and `docker compose up 
 
 ## The documentation site (Vercel)
 
-`apps/docs` is a static export, deployed by Vercel's Git integration. Its settings live in
-[`apps/docs/vercel.json`](apps/docs/vercel.json).
+`apps/docs` is a static export. Vercel builds and serves it at https://orbitdocs.vitra.ai (project
+`orbit-docs`), but never deploys on its own: [`apps/docs/vercel.json`](apps/docs/vercel.json) turns
+its Git deployments off, so a push or a pull request deploys nothing. Someone with write access
+starts each deploy in the **Actions** tab, from `main`:
 
-1. In Vercel, **Add New → Project** and import `VitraAI/OrbitDocs`.
-2. **Root Directory**: `apps/docs`. Leave **Include files outside the root directory** on: the build
-   uses the workspace packages.
-3. **Framework Preset**: Other. Install, build and output come from `vercel.json`
-   (`turbo run build --filter=@vitra-ai/orbitdocs-docs`, output `out`).
-4. Deploy. Every push to `main` deploys production; every pull request gets a preview.
+| Workflow               | What it does                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| **Deploy docs site**   | Builds the latest `main` commit and puts it live                                                 |
+| **Rollback docs site** | Goes back to an earlier deployment without a rebuild. `to` picks one; empty means the one before |
+
+Publishing the npm packages doesn't deploy the site: run **Deploy docs site** after a release, so
+its Changelog page is up to date.
+
+### Setup
+
+1. The Vercel project is linked to `VitraAI/OrbitDocs`, with **Root Directory** `apps/docs`,
+   **Include files outside the root directory** on (the build uses the workspace packages) and
+   **Framework Preset** Other. Install, build and output come from `vercel.json`.
+2. In GitHub, **Settings → Secrets and variables → Actions**: the secret `VERCEL_TOKEN` (a token of a
+   member of the Vercel team) and the variables `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+
+### The demo API
 
 The demo API on the site is a snapshot of the sample app's spec, `apps/docs/demo/travel.json`. After
 changing `examples/nest-sample`, run `pnpm --filter @vitra-ai/orbitdocs-docs demo:sync` and commit the snapshot;

@@ -1,0 +1,39 @@
+# Points https://orbitdocs.vitra.ai back to an earlier deployment (Vercel's
+# instant rollback: nothing is rebuilt). Without `to`, the newest ready one
+# before the live one. Actions → "Rollback docs site" → Run workflow, from
+# `main`. The next "Deploy docs site" moves the site forward again. RELEASING.md.
+#
+# Who can run it: anyone with write access to the repository.
+name: Rollback docs site
+run-name: "Rollback docs site${{ inputs.to != '' && format(' to {0}', inputs.to) || '' }} · ${{ github.actor }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      to:
+        description: Deployment id (dpl_…) or URL to go back to; empty = the one before the live one
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-site
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      TO: ${{ inputs.to }}
+    steps:
+      - name: Only from main
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Run Rollback docs site from main."; exit 1; }
+      - uses: actions/checkout@v5
+      - run: python3 scripts/vercel-deploy.py rollback --to "$TO"

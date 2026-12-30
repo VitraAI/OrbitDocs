@@ -1,0 +1,35 @@
+# Deploys the latest `main` commit of the documentation site (apps/docs) to
+# https://orbitdocs.vitra.ai. Vercel builds it (project orbit-docs), but never on
+# its own: apps/docs/vercel.json turns its Git deployments off.
+# Actions → "Deploy docs site" → Run workflow, from `main`. To go back,
+# "Rollback docs site". The npm packages are separate (release.yml). RELEASING.md.
+#
+# Who can run it: anyone with write access to the repository.
+name: Deploy docs site
+run-name: 'Deploy docs site · ${{ github.sha }} · ${{ github.actor }}'
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+    steps:
+      - name: Only from main
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Run Deploy docs site from main."; exit 1; }
+      - uses: actions/checkout@v5
+      - run: python3 scripts/vercel-deploy.py deploy --target production --ref main --sha "$GITHUB_SHA"
