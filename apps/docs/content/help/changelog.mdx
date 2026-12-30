@@ -9,6 +9,16 @@ The npm packages (`@vitra-ai/orbitdocs` and `@vitra-ai/orbitdocs-*`) are release
 
 ## npm packages
 
+### 0.2.4
+
+#### Fixes
+
+- Security updates for the packages OrbitDocs builds on. (`@vitra-ai/orbitdocs-ai`, `@vitra-ai/orbitdocs-auth`, `@vitra-ai/orbitdocs`, `@vitra-ai/orbitdocs-core`, `@vitra-ai/orbitdocs-nestjs`, `@vitra-ai/orbitdocs-next`, `@vitra-ai/orbitdocs-openapi`, `@vitra-ai/orbitdocs-ui`)
+  - In an existing docs app, set `next` to `16.4.5` or later and `zod` to `^4.6.6`. Add the `overrides` that new projects get in `package.json`: they replace old versions of `cross-spawn`, `semver` and `js-yaml` that the SDK generator still asks for. Then run `npm install` and `npm audit fix`.
+  - In a TypeScript SDK you already generated, set `tsup` to `^9.0.0`.
+  - If you host the platform yourself, rebuild its image.
+- The API reference lists the allowed values of an enum that has its own default or description. `@nestjs/swagger` 12.1 writes these in a form the reference did not read. (`@vitra-ai/orbitdocs-openapi`)
+
 ### 0.2.3
 
 #### Fixes
@@ -116,6 +126,16 @@ The npm packages (`@vitra-ai/orbitdocs` and `@vitra-ai/orbitdocs-*`) are release
 - Markdown tables in operation descriptions and `@DocsContent` are styled like the guides' tables: bordered, compact, and scrolling sideways on narrow screens.
 
 ## Self-hosted platform
+
+### 0.1.5
+
+#### Fixes
+
+- Security updates for the packages OrbitDocs builds on.
+  - In an existing docs app, set `next` to `16.4.5` or later and `zod` to `^4.6.6`. Add the `overrides` that new projects get in `package.json`: they replace old versions of `cross-spawn`, `semver` and `js-yaml` that the SDK generator still asks for. Then run `npm install` and `npm audit fix`.
+  - In a TypeScript SDK you already generated, set `tsup` to `^9.0.0`.
+  - If you host the platform yourself, rebuild its image.
+- An upload fails with a clear error when the platform can't save one of its files, for example on a full disk. Before, the site went live without that file.
 
 ### 0.1.0
 
