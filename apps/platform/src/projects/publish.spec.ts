@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { Logger } from '@nestjs/common';
 import { create, WriteEntry } from 'tar';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,7 +25,10 @@ describe('uploads (`orbitdocs publish`)', () => {
       return {} as never;
     });
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   const site = [
     new WriteEntry({ path: 'publish.json' }, '{"kind":"production","basePath":""}'),
@@ -57,6 +61,15 @@ describe('uploads (`orbitdocs publish`)', () => {
     expect(existsSync(join(dir, 'escaped.txt'))).toBe(false);
   });
 
+  it('refuses the whole upload when one file cannot be saved, without naming server paths', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const saving = upload([...site, new WriteEntry({ path: `site/${'n'.repeat(300)}.html` }, 'too long for the disk')]);
+    await expect(saving).rejects.toMatchObject({ status: 500, message: 'The upload could not be saved (ENAMETOOLONG). The platform log has the details.' });
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('ENAMETOOLONG'));
+    expect(service.fromDirectory).not.toHaveBeenCalled();
+    expect(readdirSync(join(dir, 'staging'))).toEqual([]);
+  });
+
   it('answers a broken or incomplete upload with the reason', async () => {
     const file = join(dir, 'broken.tar.gz');
     const publish = () => service.fromArchive({} as never, file, {} as never);
@@ -66,6 +79,8 @@ describe('uploads (`orbitdocs publish`)', () => {
     writeFileSync(file, readFileSync(file).subarray(0, 60));
     await expect(publish()).rejects.toThrow(/not a valid \.tar\.gz archive/);
     await expect(upload(site.slice(1))).rejects.toThrow(/needs publish\.json and site\//);
+    await expect(upload([site[0]!, site[2]!])).rejects.toThrow(/needs publish\.json and site\//);
+    await expect(upload([new WriteEntry({ path: 'publish.json' }, '{"kind":'), site[1]!])).rejects.toThrow('publish.json is not valid JSON.');
     expect(service.fromDirectory).not.toHaveBeenCalled();
     expect(readdirSync(join(dir, 'staging'))).toEqual([]);
   });

@@ -10,4 +10,8 @@
 '@vitra-ai/orbitdocs-platform': patch
 ---
 
-Security updates for the packages OrbitDocs builds on. New projects start with Next.js 16.4.5: in an existing docs app, set `next` to `16.4.5` or later and `zod` to `^4.6.6`. Self-hosted platforms: rebuild the image to get the fixes.
+Security updates for the packages OrbitDocs builds on.
+
+- In an existing docs app, set `next` to `16.4.5` or later and `zod` to `^4.6.6`. Add the `overrides` that new projects get in `package.json`: they replace old versions of `cross-spawn`, `semver` and `js-yaml` that the SDK generator still asks for.
+- In a TypeScript SDK you already generated, set `tsup` to `^9.0.0`.
+- If you host the platform yourself, rebuild its image.

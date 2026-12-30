@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { resolveConfig } from '@vitra-ai/orbitdocs-core';
-import { describe, expect, it } from 'vitest';
+import { extract } from 'tar';
+import { describe, expect, it, vi } from 'vitest';
 
 import { guideFiles, writeAccessManifest, writeAccessVariants } from './commands/access';
 import { refreshManifests } from './commands/build';
-import { publishReport } from './commands/publish';
+import { publish, publishReport } from './commands/publish';
 import { check, references } from './commands/check';
 import { watchTarget } from './commands/dev';
 import { detectNest, init } from './commands/init';
@@ -56,6 +57,16 @@ describe('init', () => {
     const root = nestApp();
     init(root);
     expect(readFileSync(join(root, 'docs/orbitdocs.config.ts'), 'utf8')).not.toContain('routes:');
+  });
+
+  // The SDK generator pins vulnerable versions of these. Drop them here and in pnpm-workspace.yaml once it doesn't.
+  it('starts new projects without known vulnerable packages', () => {
+    const root = nestApp();
+    init(root);
+    const { overrides } = JSON.parse(readFileSync(join(root, 'docs/package.json'), 'utf8')) as { overrides: Record<string, Record<string, string>> };
+    const workspace = readFileSync(join(import.meta.dirname, '../../../pnpm-workspace.yaml'), 'utf8');
+    for (const [parent, pins] of Object.entries(overrides)) for (const [name, range] of Object.entries(pins)) expect(workspace).toContain(`'${parent}>${name}': ${range}`);
+    expect(Object.keys(overrides)).toEqual(['@hey-api/shared', '@hey-api/json-schema-ref-parser']);
   });
 
   it("writes routes: 'all' for Swagger-only projects", () => {
@@ -286,6 +297,32 @@ describe('reader-dependent files', () => {
     await writeAccessVariants({ ...loaded, config });
     expect(JSON.parse(readFileSync(join(loaded.dir, 'public/openapi/pets.json'), 'utf8'))).toEqual(spec);
     expect(existsSync(join(loaded.dir, 'public/openapi/pets~v1.json'))).toBe(false);
+  });
+});
+
+describe('publish', () => {
+  it('uploads the site, the specs and publish.json as one archive', async () => {
+    const dir = tmp();
+    mkdirSync(join(dir, 'out/guides'), { recursive: true });
+    writeFileSync(join(dir, 'out/guides/index.html'), '<h1>Guides</h1>');
+    mkdirSync(join(dir, 'openapi'));
+    writeFileSync(join(dir, 'openapi/travel.json'), '{}');
+    const loaded = { config: resolveConfig({ site: { title: 'x' }, output: { basePath: '/docs' } }), dir } as unknown as Parameters<typeof publish>[0];
+    const sent = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ url: 'https://docs.test/' }));
+    try {
+      await publish(loaded, { platform: 'https://docs.test/', token: 'odp_test', preview: 'mr-42', skipBuild: true });
+      const [url, request] = sent.mock.calls[0]!;
+      expect(url).toBe('https://docs.test/api/publish');
+      const archive = join(dir, 'sent.tar.gz');
+      writeFileSync(archive, request!.body as Buffer);
+      mkdirSync(join(dir, 'got'));
+      await extract({ file: archive, cwd: join(dir, 'got'), strict: true });
+    } finally {
+      sent.mockRestore();
+    }
+    expect(readFileSync(join(dir, 'got/site/guides/index.html'), 'utf8')).toBe('<h1>Guides</h1>');
+    expect(readFileSync(join(dir, 'got/specs/travel.json'), 'utf8')).toBe('{}');
+    expect(JSON.parse(readFileSync(join(dir, 'got/publish.json'), 'utf8'))).toMatchObject({ basePath: '/docs', kind: 'preview', label: 'mr-42' });
   });
 });
 

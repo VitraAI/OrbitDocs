@@ -4,6 +4,7 @@ import {
   BINARY_EXAMPLE,
   buildReferenceModel,
   DanglingReferenceError,
+  enumValues,
   exampleFor,
   filterDocument,
   findDocumentationGaps,
@@ -253,6 +254,18 @@ describe('file fields', () => {
     expect(exampleFor({ type: 'string', contentEncoding: 'base64' }, {})).toBe('U3dhZ2dlciByb2Nrcw==');
     expect(isBinarySchema({ type: 'string', contentMediaType: 'image/png', contentEncoding: 'base64' })).toBe(false);
     expect(typeLabel({ type: 'string', contentEncoding: 'base64' }, {})).toBe('string · base64');
+  });
+
+  it('finds enum values behind a reference, a list and a described or defaulted reference', () => {
+    const schemas = { Format: { type: 'string', enum: ['pdf', 'png'] } };
+    const ref = { $ref: '#/components/schemas/Format' };
+    expect(enumValues(ref, schemas)).toEqual(['pdf', 'png']);
+    expect(enumValues({ type: 'array', items: ref }, schemas)).toEqual(['pdf', 'png']);
+    // @nestjs/swagger 12.1 writes a named enum with a default this way.
+    expect(enumValues({ default: 'pdf', allOf: [ref] }, schemas)).toEqual(['pdf', 'png']);
+    expect(enumValues({ type: 'array', items: { description: 'Formats', allOf: [ref] } }, schemas)).toEqual(['pdf', 'png']);
+    expect(enumValues({ allOf: [ref, { type: 'string' }] }, schemas)).toBeUndefined();
+    expect(enumValues({ type: 'string' }, schemas)).toBeUndefined();
   });
 
   it('turns a form example into fields: one per list item, files marked', () => {

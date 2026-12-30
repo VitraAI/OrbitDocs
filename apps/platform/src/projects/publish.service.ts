@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import type { AiManifest } from '@vitra-ai/orbitdocs-ai';
 import type { AccessManifest } from '@vitra-ai/orbitdocs-auth';
 import { stableStringify } from '@vitra-ai/orbitdocs-openapi';
@@ -100,15 +100,19 @@ export class PublishService {
       await extract({
         file: archive,
         cwd: staging,
-        // macOS tar adds xattr headers and ._* AppleDouble files: skip them rather than fail.
-        strict: false,
-        filter: (p, entry) => {
+        // A file that can't be saved fails the upload: a site with missing files must not go live.
+        strict: true,
+        filter: (p, { type }) => {
           const parts = p.split('/');
-          const type = (entry as { type?: string }).type;
-          // Plain files and folders only: no links that could point outside the staging folder.
+          // Plain files and folders only: no links that could point outside the staging folder, no ._* files from macOS.
           return !parts.includes('..') && !parts.some((s) => s.startsWith('._') || s === '.DS_Store') && (type === 'File' || type === 'OldFile' || type === 'Directory');
         },
-      }).catch((err: Error) => {
+      }).catch((err: NodeJS.ErrnoException) => {
+        // `syscall`: our disk failed (full, no permission), not the archive.
+        if (err.syscall) {
+          this.log.error(`Could not unpack an upload: ${err.message}`);
+          throw new InternalServerErrorException(`The upload could not be saved (${err.code}). The platform log has the details.`);
+        }
         throw new BadRequestException(`The upload is not a valid .tar.gz archive (${err.message}).`);
       });
       const manifestFile = join(staging, 'publish.json');
