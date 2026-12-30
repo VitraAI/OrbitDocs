@@ -4,14 +4,14 @@
   "description": "OrbitDocs for Next.js: config wrapper, Scalar-style reference pages, layouts, search, llms.txt.",
   "license": "MIT",
   "author": "Vitra.ai (https://vitra.ai)",
-  "homepage": "https://github.com/Vitra-Universe/OrbitDocs/tree/main/packages/next#readme",
+  "homepage": "https://github.com/VitraAI/OrbitDocs/tree/main/packages/next#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Vitra-Universe/OrbitDocs.git",
+    "url": "git+https://github.com/VitraAI/OrbitDocs.git",
     "directory": "packages/next"
   },
   "bugs": {
-    "url": "https://github.com/Vitra-Universe/OrbitDocs/issues"
+    "url": "https://github.com/VitraAI/OrbitDocs/issues"
   },
   "type": "module",
   "exports": {
@@ -84,7 +84,7 @@
     "fumadocs-core": "16.15.18",
     "fumadocs-mdx": "15.4.6",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.15.18",
-    "next": "16.3.8",
+    "next": "16.4.5",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "tsdown": "^0.23.0"

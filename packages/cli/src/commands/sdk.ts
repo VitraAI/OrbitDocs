@@ -85,7 +85,7 @@ async function generateTypescript(loaded: LoadedConfig, api: string, spec: strin
         exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } },
         files: ['dist'],
         scripts: { build: 'tsup src/index.ts --format esm --dts --clean' },
-        devDependencies: { tsup: '^8.5.1', typescript: '^6.0.3' },
+        devDependencies: { tsup: '^9.0.0', typescript: '^6.0.3' },
       },
       null,
       2,

@@ -52,8 +52,13 @@ export function childSchema(schema: Schema | undefined, schemas: Record<string, 
   return undefined;
 }
 
-/** Enum values of a field (looks through arrays). */
+/** Enum values of a field (looks through arrays, and through a reference wrapped in `allOf` to carry a default or description). */
 export function enumValues(schema: Schema | undefined, schemas: Record<string, Schema>): unknown[] | undefined {
-  const s = deref(schema, schemas);
-  return s.enum ?? (s.items ? deref(s.items, schemas).enum : undefined);
+  const own = (part: Schema) => {
+    const s = deref(part, schemas);
+    return s.enum ?? (s.allOf?.length === 1 ? deref(s.allOf[0], schemas).enum : undefined);
+  };
+  if (!schema) return undefined;
+  const { items } = deref(schema, schemas);
+  return own(schema) ?? (items && own(items));
 }

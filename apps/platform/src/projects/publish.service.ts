@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import type { AiManifest } from '@vitra-ai/orbitdocs-ai';
 import type { AccessManifest } from '@vitra-ai/orbitdocs-auth';
 import { stableStringify } from '@vitra-ai/orbitdocs-openapi';
 import { and, desc, eq, isNull, ne } from 'drizzle-orm';
-import * as tar from 'tar';
+import { extract } from 'tar';
 
 import { type Actor, AuditService } from '../audit.service';
 import { CONFIG, DB, type PlatformConfig } from '../config';
@@ -97,24 +97,24 @@ export class PublishService {
     const staging = join(this.config.dataDir, 'staging', `${Date.now()}-${Math.random().toString(36).slice(2)}`);
     mkdirSync(staging, { recursive: true });
     try {
-      await new Promise<void>((resolve, reject) =>
-        createReadStream(archive)
-          .pipe(
-            tar.x({
-              cwd: staging,
-              // macOS tar adds xattr headers and ._* AppleDouble files: skip them rather than fail.
-              strict: false,
-              filter: (p, entry) => {
-                const parts = p.split('/');
-                const type = (entry as { type?: string }).type;
-                // Plain files and folders only: no links that could point outside the staging folder.
-                return !parts.includes('..') && !parts.some((s) => s.startsWith('._') || s === '.DS_Store') && (type === 'File' || type === 'OldFile' || type === 'Directory');
-              },
-            }),
-          )
-          .on('finish', resolve)
-          .on('error', (err: Error) => reject(new BadRequestException(`The upload is not a valid .tar.gz archive (${err.message}).`))),
-      );
+      await extract({
+        file: archive,
+        cwd: staging,
+        // A file that can't be saved fails the upload: a site with missing files must not go live.
+        strict: true,
+        filter: (p, { type }) => {
+          const parts = p.split('/');
+          // Plain files and folders only: no links that could point outside the staging folder, no ._* files from macOS.
+          return !parts.includes('..') && !parts.some((s) => s.startsWith('._') || s === '.DS_Store') && (type === 'File' || type === 'OldFile' || type === 'Directory');
+        },
+      }).catch((err: NodeJS.ErrnoException) => {
+        // `syscall`: our disk failed (full, no permission), not the archive.
+        if (err.syscall) {
+          this.log.error(`Could not unpack an upload: ${err.message}`);
+          throw new InternalServerErrorException(`The upload could not be saved (${err.code}). The platform log has the details.`);
+        }
+        throw new BadRequestException(`The upload is not a valid .tar.gz archive (${err.message}).`);
+      });
       const manifestFile = join(staging, 'publish.json');
       if (!existsSync(manifestFile) || !existsSync(join(staging, 'site'))) throw new BadRequestException('The upload needs publish.json and site/ (use `orbitdocs publish`).');
       let manifest: PublishManifest;

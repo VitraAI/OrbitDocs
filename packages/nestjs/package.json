@@ -4,14 +4,14 @@
   "description": "OrbitDocs for NestJS: @Docs* decorators, preview-mode spec extraction, and serving the built docs from your app.",
   "license": "MIT",
   "author": "Vitra.ai (https://vitra.ai)",
-  "homepage": "https://github.com/Vitra-Universe/OrbitDocs/tree/main/packages/nestjs#readme",
+  "homepage": "https://github.com/VitraAI/OrbitDocs/tree/main/packages/nestjs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Vitra-Universe/OrbitDocs.git",
+    "url": "git+https://github.com/VitraAI/OrbitDocs.git",
     "directory": "packages/nestjs"
   },
   "bugs": {
-    "url": "https://github.com/Vitra-Universe/OrbitDocs/issues"
+    "url": "https://github.com/VitraAI/OrbitDocs/issues"
   },
   "type": "module",
   "main": "./dist/index.cjs",
@@ -47,16 +47,16 @@
     "reflect-metadata": ">=0.1"
   },
   "devDependencies": {
-    "@nestjs/common": "^12.1.2",
-    "@nestjs/core": "^12.1.2",
-    "@nestjs/platform-express": "^12.1.2",
-    "@nestjs/swagger": "^12.0.2",
-    "@nestjs/testing": "^12.1.2",
+    "@nestjs/common": "^12.3.0",
+    "@nestjs/core": "^12.3.0",
+    "@nestjs/platform-express": "^12.3.0",
+    "@nestjs/swagger": "^12.1.1",
+    "@nestjs/testing": "^12.3.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "tsup": "^8.5.1",
+    "tsup": "^9.0.0",
     "unplugin-swc": "^2.0.0",
     "@swc/core": "^1.16.13"
   },

@@ -86,9 +86,10 @@ export async function publish(loaded: LoadedConfig, options: PublishOptions = {}
       join(staging, 'publish.json'),
       JSON.stringify({ basePath: config.output.basePath, kind: options.preview ? 'preview' : 'production', label: options.preview, meta }),
     );
-    const tar = await import('tar');
+    const { create } = await import('tar');
     const archive = join(staging, 'upload.tar.gz');
-    await tar.c({ gzip: true, cwd: staging, file: archive, portable: true }, ['site', 'specs', 'publish.json']);
+    // strict: a file that can't be read stops the publish instead of being left out of the upload.
+    await create({ gzip: true, cwd: staging, file: archive, portable: true, strict: true }, ['site', 'specs', 'publish.json']);
     log.step(`Uploading ${(statSync(archive).size / 1024 / 1024).toFixed(1)} MB to ${platform}`);
     const { readFile } = await import('node:fs/promises');
     const res = await fetch(`${platform}/api/publish`, {
