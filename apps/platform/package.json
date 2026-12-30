@@ -1,6 +1,6 @@
 {
   "name": "@vitra-ai/orbitdocs-platform",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Self-hosted OrbitDocs platform: projects, registry, publishing, hosting, teams, analytics and audit.",
   "scripts": {
